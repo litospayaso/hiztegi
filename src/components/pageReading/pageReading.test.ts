@@ -5,6 +5,7 @@ import type {
   Book,
   Chapter,
   DictionaryEntry,
+  ImageAsset,
   OpenDataEntry,
   ReadingProgress,
   VerbEntry,
@@ -37,6 +38,7 @@ const chapter2: Chapter = {
 interface PageReadingApi {
   getBook: (id: string) => Promise<Book | undefined>;
   getChapters: (bookId: string) => Promise<Chapter[]>;
+  getAssets: (bookId: string) => Promise<ImageAsset[]>;
   getProgress: (bookId: string) => Promise<ReadingProgress | undefined>;
   saveProgress: (progress: ReadingProgress) => Promise<void>;
   getAllEntries: () => Promise<DictionaryEntry[]>;
@@ -51,6 +53,7 @@ interface PageReadingApi {
 const defaultApi = (): PageReadingApi => ({
   getBook: async id => (id === book.id ? book : undefined),
   getChapters: async () => [chapter1, chapter2],
+  getAssets: async () => [],
   getProgress: async () => undefined,
   saveProgress: async () => undefined,
   getAllEntries: async () => [],
@@ -98,8 +101,9 @@ describe('page-reading Component Spec:', () => {
   const chapterInfo = (): string => shadow.querySelector('.chapter-info')?.textContent ?? '';
   const readerText = (): string =>
     (readerEl() as unknown as { text: string }).text;
-  const buttonByText = (text: string): HTMLButtonElement | undefined =>
-    Array.from(shadow.querySelectorAll('button')).find(button => button.textContent?.trim() === text);
+  const buttonsByText = (text: string): HTMLButtonElement[] =>
+    Array.from(shadow.querySelectorAll('button')).filter(button => button.textContent?.trim() === text);
+  const buttonByText = (text: string): HTMLButtonElement | undefined => buttonsByText(text)[0];
   const tooltipTitle = (): string =>
     tooltipEl()?.shadowRoot?.querySelector('h3')?.textContent ?? '';
 
@@ -171,6 +175,87 @@ describe('page-reading Component Spec:', () => {
     await waitFor(() => chapterInfo() === 'Capítulo 2 de 2');
     expect(buttonByText('Capítulo anterior')?.disabled).to.be.false;
     expect(buttonByText('Capítulo siguiente')?.disabled).to.be.true;
+  });
+
+  it('shows chapter navigation in reader controls at chapter edges', async () => {
+    await createPage();
+    await waitFor(() => shadow.querySelector('component-text-reader') !== null);
+
+    const reader = readerEl().shadowRoot as ShadowRoot;
+    const readerButtons = (): HTMLButtonElement[] => Array.from(reader.querySelectorAll('button'));
+    const prev = (): HTMLButtonElement => readerButtons()[0];
+    const next = (): HTMLButtonElement => readerButtons()[1];
+
+    expect(prev().textContent?.trim()).to.equal('Anterior');
+    expect(prev().disabled).to.be.true;
+    expect(next().textContent?.trim()).to.equal('Capítulo siguiente');
+    expect(next().disabled).to.be.false;
+
+    next().click();
+    await waitFor(() => chapterInfo() === 'Capítulo 2 de 2');
+
+    expect(prev().textContent?.trim()).to.equal('Capítulo anterior');
+    expect(prev().disabled).to.be.false;
+    expect(next().textContent?.trim()).to.equal('Siguiente');
+    expect(next().disabled).to.be.true;
+  });
+
+
+  it('shows chapter navigation in reader controls at chapter edges', async () => {
+    await createPage();
+    await waitFor(() => shadow.querySelector('component-text-reader') !== null);
+
+    const reader = readerEl().shadowRoot as ShadowRoot;
+    const readerButtons = (): HTMLButtonElement[] => Array.from(reader.querySelectorAll('button'));
+    const prev = (): HTMLButtonElement => readerButtons()[0];
+    const next = (): HTMLButtonElement => readerButtons()[1];
+
+    // First chapter, single page: previous page disabled, next becomes chapter next.
+    expect(prev().textContent?.trim()).to.equal('Anterior');
+    expect(prev().disabled).to.be.true;
+    expect(next().textContent?.trim()).to.equal('Capítulo siguiente');
+    expect(next().disabled).to.be.false;
+
+    next().click();
+    await waitFor(() => chapterInfo() === 'Capítulo 2 de 2');
+
+    // Last chapter, single page: previous becomes chapter previous, next page disabled.
+    expect(prev().textContent?.trim()).to.equal('Capítulo anterior');
+    expect(prev().disabled).to.be.false;
+    expect(next().textContent?.trim()).to.equal('Siguiente');
+    expect(next().disabled).to.be.true;
+  });
+
+  it('goes to previous chapter last page from reader chapter-previous control', async () => {
+    const saved: ReadingProgress[] = [];
+    const longChapter1: Chapter = {
+      ...chapter1,
+      text: Array.from({ length: 120 }, (_, i) => `hitz${i + 1}`).join(' '),
+    };
+    const api: PageReadingApi = {
+      ...defaultApi(),
+      getChapters: async () => [longChapter1, chapter2],
+      saveProgress: async progress => {
+        saved.push(progress);
+      },
+    };
+    await createPage(api);
+    await waitFor(() => shadow.querySelector('component-text-reader') !== null);
+
+    const reader = readerEl().shadowRoot as ShadowRoot;
+    const readerButtons = (): HTMLButtonElement[] => Array.from(reader.querySelectorAll('button'));
+    const prev = (): HTMLButtonElement => readerButtons()[0];
+    const next = (): HTMLButtonElement => readerButtons()[1];
+
+    next().click(); // page 1 -> page 2
+    await waitFor(() => next().textContent?.trim() === 'Capítulo siguiente');
+    next().click(); // last page -> next chapter
+    await waitFor(() => chapterInfo() === 'Capítulo 2 de 2');
+    expect(prev().textContent?.trim()).to.equal('Capítulo anterior');
+    prev().click();
+    await waitFor(() => chapterInfo() === 'Capítulo 1 de 2');
+
+    expect(saved[saved.length - 1]).to.deep.equal({ bookId: 'b1', chapterIndex: 0, pageIndex: 1 });
   });
 
   it('restores the saved chapter from progress', async () => {
@@ -469,5 +554,37 @@ describe('page-reading Component Spec:', () => {
     expect(shadow.querySelector('h1')?.textContent).to.equal('Euskal liburua');
     (element as unknown as PageReading).bookId = 'b2';
     await waitFor(() => (shadow.querySelector('h1')?.textContent ?? '') !== 'Euskal liburua');
+  });
+
+  it('passes chapter blocks and image asset urls to the reader', async () => {
+    const blocks: Chapter['blocks'] = [
+      { type: 'text', text: 'Etxe handi batean' },
+      { type: 'image', assetId: 'img-1', alt: 'etxea' },
+      { type: 'text', text: 'bizi da familia.' },
+    ];
+    const asset: ImageAsset = {
+      id: 'img-1',
+      bookId: 'b1',
+      mimeType: 'image/png',
+      blob: new Blob([new Uint8Array([1, 2, 3])], { type: 'image/png' }),
+    };
+    const api: PageReadingApi = {
+      ...defaultApi(),
+      getChapters: async () => [{ ...chapter1, blocks }],
+      getAssets: async () => [asset],
+    };
+    await createPage(api);
+    await waitFor(() => shadow.querySelector('component-text-reader') !== null);
+
+    const reader = readerEl() as unknown as {
+      blocks?: Chapter['blocks'];
+      assets: Record<string, string>;
+      updateComplete: Promise<boolean>;
+    };
+    expect(reader.blocks).to.deep.equal(blocks);
+    expect(reader.assets['img-1']).to.include('blob:');
+    const img = readerEl().shadowRoot?.querySelector('img') as HTMLImageElement | null;
+    expect(img?.getAttribute('alt')).to.equal('etxea');
+    expect(img?.getAttribute('src')).to.equal(reader.assets['img-1']);
   });
 });

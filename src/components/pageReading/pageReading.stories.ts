@@ -36,6 +36,7 @@ const entries: DictionaryEntry[] = [
 const api = {
   getBook: async (): Promise<Book> => book,
   getChapters: async (): Promise<Chapter[]> => [chapter1, chapter2],
+  getAssets: async (): Promise<never[]> => [],
   getProgress: async () => ({ bookId: 'b1', chapterIndex: 0, pageIndex: 0 }),
   saveProgress: async (): Promise<void> => undefined,
   getAllEntries: async (): Promise<DictionaryEntry[]> => entries,

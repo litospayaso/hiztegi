@@ -17,6 +17,21 @@ export interface Chapter {
   index: number;
   title: string;
   text: string;
+  blocks?: ChapterBlock[];
+}
+
+export type ChapterBlock =
+  | { type: 'text'; text: string }
+  | { type: 'image'; assetId?: string; src?: string; alt: string };
+
+export interface ParsedAsset {
+  id: string;
+  mimeType: string;
+  blob: Blob;
+}
+
+export interface ImageAsset extends ParsedAsset {
+  bookId: string;
 }
 
 export interface ReadingProgress {
@@ -42,11 +57,13 @@ export interface OpenDataEntry {
 export interface ParsedChapter {
   title: string;
   text: string;
+  blocks?: ChapterBlock[];
 }
 
 export interface ParsedBook {
   title: string;
   chapters: ParsedChapter[];
+  assets?: ParsedAsset[];
 }
 
 export type VerbKind = 'auxiliary' | 'synthetic';

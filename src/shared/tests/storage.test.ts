@@ -13,7 +13,7 @@ describe('storage Spec:', () => {
   it('opens the database with all the expected stores', async () => {
     const db = await open();
     expect(db.name).to.be.equal(DB_NAME);
-    ['books', 'chapters', 'progress', 'dictionary'].forEach(store => {
+    ['books', 'chapters', 'progress', 'dictionary', 'assets'].forEach(store => {
       expect(db.objectStoreNames.contains(store)).to.be.equal(true);
     });
   });

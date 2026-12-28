@@ -68,3 +68,22 @@ export const withOpenDataFallback: Story = {
     ></component-text-reader>
   `,
 };
+
+export const withImages: Story = {
+  render: () => html`
+    <component-text-reader
+      .text=${sampleText}
+      .blocks=${[
+        { type: 'text', text: 'Etxe handi batean bizi da familia.' },
+        {
+          type: 'image',
+          src: 'data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" width="240" height="120"><rect width="240" height="120" fill="%23ffd60a"/><text x="20" y="70" font-size="28" fill="%231b150d">Irudia</text></svg>',
+          alt: 'Irudiaren adibidea',
+        },
+        { type: 'text', text: 'Liburu bat irakurtzen dute gauean.' },
+      ]}
+      .dictionary=${dictionary}
+      .pageSize=${60}
+    ></component-text-reader>
+  `,
+};

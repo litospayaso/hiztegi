@@ -1,13 +1,19 @@
-export type StoreName = 'books' | 'chapters' | 'progress' | 'dictionary';
+export type StoreName = 'books' | 'chapters' | 'progress' | 'dictionary' | 'assets';
 
 export const DB_NAME = 'hiztegi-db';
-export const DB_VERSION = 1;
+export const DB_VERSION = 2;
 
-const STORE_CONFIG: Record<StoreName, { keyPath: string }> = {
+interface StoreConfig {
+  keyPath: string;
+  index?: { name: string; keyPath: string };
+}
+
+const STORE_CONFIG: Record<StoreName, StoreConfig> = {
   books: { keyPath: 'id' },
   chapters: { keyPath: 'id' },
   progress: { keyPath: 'bookId' },
   dictionary: { keyPath: 'word' },
+  assets: { keyPath: 'id', index: { name: 'bookId', keyPath: 'bookId' } },
 };
 
 let dbPromise: Promise<IDBDatabase> | null = null;
@@ -20,7 +26,11 @@ export const open = (): Promise<IDBDatabase> => {
         const db = request.result;
         (Object.keys(STORE_CONFIG) as StoreName[]).forEach(store => {
           if (!db.objectStoreNames.contains(store)) {
-            db.createObjectStore(store, STORE_CONFIG[store]);
+            const config = STORE_CONFIG[store];
+            const objectStore = db.createObjectStore(store, { keyPath: config.keyPath });
+            if (config.index) {
+              objectStore.createIndex(config.index.name, config.index.keyPath);
+            }
           }
         });
       };
@@ -83,6 +93,17 @@ export const getByIndex = async <T>(
   const db = await open();
   return requestResult(
     db.transaction(store, 'readonly').objectStore(store).index(indexName).get(key) as IDBRequest<T>
+  );
+};
+
+export const getAllByIndex = async <T>(
+  store: StoreName,
+  indexName: string,
+  key: IDBValidKey
+): Promise<T[]> => {
+  const db = await open();
+  return requestResult(
+    db.transaction(store, 'readonly').objectStore(store).index(indexName).getAll(key) as IDBRequest<T[]>
   );
 };
 

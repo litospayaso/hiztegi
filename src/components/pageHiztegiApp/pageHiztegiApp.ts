@@ -4,7 +4,7 @@ import { api } from '../../shared/api.decorator';
 import Page from '../../shared/page';
 import { state } from 'lit/decorators.js';
 
-export type PageMainViewRouteName = 'library' | 'reading' | 'dictionary';
+export type PageMainViewRouteName = 'library' | 'reading' | 'dictionary' | 'options';
 
 export interface PageMainViewRoute {
   name: PageMainViewRouteName;
@@ -44,7 +44,7 @@ export default class PageHiztegiApp extends Page<PageMainViewApi> {
 
   private get pageParam(): PageMainViewRouteName {
     const page = this.getQueryParamsURL().get('page') as PageMainViewRouteName | null;
-    return page === 'reading' || page === 'dictionary' ? page : DEFAULT_PAGE;
+    return page === 'reading' || page === 'dictionary' || page === 'options' ? page : DEFAULT_PAGE;
   }
 
   private get routeBookId(): string {
@@ -58,7 +58,8 @@ export default class PageHiztegiApp extends Page<PageMainViewApi> {
 
   private onPageNavigation({ detail }: CustomEvent<{ [key: string]: string }>): void {
     const page = detail.page as PageMainViewRouteName;
-    this.currentRoute = page === 'reading' || page === 'dictionary' ? page : DEFAULT_PAGE;
+    this.currentRoute =
+      page === 'reading' || page === 'dictionary' || page === 'options' ? page : DEFAULT_PAGE;
     this.bookId = detail.bookId ?? '';
     this.navigateToPage(detail);
   }
@@ -79,6 +80,12 @@ export default class PageHiztegiApp extends Page<PageMainViewApi> {
             @page-navigation="${this.onPageNavigation}"
             class="page-container"
           ></page-dictionary>`;
+      case 'options':
+        return html`
+          <page-options
+            @page-navigation="${this.onPageNavigation}"
+            class="page-container"
+          ></page-options>`;
       case 'library':
       default:
         return html`

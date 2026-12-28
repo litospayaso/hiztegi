@@ -1,6 +1,6 @@
 import { expect } from '@esm-bundle/chai';
 import { getBookFormat, parseBook } from './index';
-import { parseTxt } from './txt';
+import { parseTxt, titleFromFileName } from './txt';
 
 const FIXTURE_URL = new URL('./__fixtures__/sample.txt', import.meta.url);
 
@@ -14,6 +14,11 @@ const loadFixture = async (): Promise<string> => {
 };
 
 describe('txt parser Spec:', () => {
+  it('derives titles from the basename of paths inside zips', () => {
+    expect(titleFromFileName('liburuak/lehena.txt')).to.equal('lehena');
+    expect(titleFromFileName('liburuak\\bigarrena.md')).to.equal('bigarrena');
+  });
+
   it('splits the sample fixture into chapters of 15 paragraphs', async () => {
     const text = await loadFixture();
     const book = await parseTxt(makeFile('sample.txt', text));
@@ -103,14 +108,14 @@ describe('parseBook Spec:', () => {
     expect(book.chapters[0].text).to.equal('Kaixo');
   });
 
-  it('rejects epub as not implemented yet', async () => {
+  it('routes epub files to the epub parser', async () => {
     let error: Error | undefined;
     try {
       await parseBook(makeFile('book.epub', ''));
     } catch (err) {
       error = err as Error;
     }
-    expect(error?.message).to.match(/not implemented yet/);
+    expect(error?.message).to.match(/Invalid EPUB|Corrupted zip/);
   });
 
   it('rejects pdf as not implemented yet', async () => {

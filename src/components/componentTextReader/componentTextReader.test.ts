@@ -1,7 +1,7 @@
 import ComponentTextReader from './componentTextReader';
 import { accessibilityCheck, createComponent } from '../../shared/test-helper';
 import { expect } from '@esm-bundle/chai';
-import type { DictionaryEntry } from '../../shared/types';
+import type { ChapterBlock, DictionaryEntry } from '../../shared/types';
 
 describe('component-text-reader Component Spec:', () => {
   let element: HTMLElement;
@@ -158,6 +158,47 @@ describe('component-text-reader Component Spec:', () => {
     expect(nextButton().disabled).to.be.true;
   });
 
+  it('shows chapter navigation when at edges and chapter navigation is available', async () => {
+    const reader = await createReader('etxe liburu ura mendi');
+    reader.hasNextChapter = true;
+    reader.hasPreviousChapter = true;
+    await reader.updateComplete;
+
+    expect(prevButton().disabled).to.be.false;
+    expect(prevButton().textContent?.trim()).to.equal('Capítulo anterior');
+    expect(nextButton().disabled).to.be.false;
+    expect(nextButton().textContent?.trim()).to.equal('Siguiente');
+
+    nextButton().click();
+    await reader.updateComplete;
+    expect(prevButton().textContent?.trim()).to.equal('Anterior');
+    expect(prevButton().disabled).to.be.false;
+    expect(nextButton().textContent?.trim()).to.equal('Capítulo siguiente');
+    expect(nextButton().disabled).to.be.false;
+  });
+
+  it('emits chapter-navigation when clicking chapter controls at edges', async () => {
+    const reader = await createReader('etxe liburu ura mendi');
+    reader.hasNextChapter = true;
+    reader.hasPreviousChapter = true;
+    await reader.updateComplete;
+
+    const events: string[] = [];
+    element.addEventListener('chapter-navigation', (event: Event) => {
+      events.push((event as CustomEvent<{ direction: string }>).detail.direction);
+    });
+
+    prevButton().click(); // first page -> previous chapter
+    await reader.updateComplete;
+    expect(events).to.deep.equal(['previous']);
+
+    nextButton().click(); // page 1 -> page 2
+    await reader.updateComplete;
+    nextButton().click(); // last page -> next chapter
+    await reader.updateComplete;
+    expect(events).to.deep.equal(['previous', 'next']);
+  });
+
   it('emits word-click with the word and click coordinates', async () => {
     await createReader('etxe liburu');
     let detail: { word: string; x: number; y: number } | undefined;
@@ -295,5 +336,55 @@ describe('component-text-reader Component Spec:', () => {
     expect(detail?.baseForm).to.equal('etxe');
     expect(detail?.suffix).to.equal('-an');
     expect(detail?.cases).to.include('Inesivo');
+  });
+
+  it('renders images inline in their block position with alt text', async () => {
+    const reader = await createReader('etxe liburu');
+    const blocks: ChapterBlock[] = [
+      { type: 'text', text: 'etxe' },
+      { type: 'image', assetId: 'img-1', alt: 'etxearen irudia' },
+      { type: 'text', text: 'liburu' },
+    ];
+    reader.blocks = blocks;
+    reader.assets = { 'img-1': 'https://adibide.eus/etxea.png' };
+    await reader.updateComplete;
+
+    const readerText = shadow.querySelector('.reader-text') as HTMLElement;
+    const img = readerText.querySelector('img') as HTMLImageElement;
+    expect(img).to.not.be.null;
+    expect(img.getAttribute('src')).to.equal('https://adibide.eus/etxea.png');
+    expect(img.getAttribute('alt')).to.equal('etxearen irudia');
+    expect(readerText.children[0].classList.contains('word')).to.be.true;
+    expect(readerText.children[1].tagName).to.equal('FIGURE');
+    expect(readerText.children[2].classList.contains('word')).to.be.true;
+  });
+
+  it('renders external image src when no assetId is present', async () => {
+    const reader = await createReader('');
+    reader.blocks = [{ type: 'image', src: 'data:image/png;base64,iVBORw0KGgo=', alt: '' }];
+    await reader.updateComplete;
+    const img = shadow.querySelector('.reader-image') as HTMLImageElement;
+    expect(img.getAttribute('src')).to.equal('data:image/png;base64,iVBORw0KGgo=');
+    expect(img.getAttribute('alt')).to.equal('');
+    const result = await accessibilityCheck(element);
+    expect(result.length).to.equal(0);
+  });
+
+  it('keeps images on the page where their block appears', async () => {
+    const reader = await createReader('etxe liburu ura mendi');
+    reader.pageSize = 3;
+    reader.blocks = [
+      { type: 'text', text: 'etxe liburu' },
+      { type: 'image', src: 'https://adibide.eus/a.png', alt: 'a' },
+      { type: 'text', text: 'ura mendi' },
+    ];
+    await reader.updateComplete;
+
+    expect(pageInfo()).to.equal('Página 1 de 2');
+    expect(shadow.querySelector('.reader-image')).to.not.be.null;
+    nextButton().click();
+    await reader.updateComplete;
+    expect(pageInfo()).to.equal('Página 2 de 2');
+    expect(shadow.querySelector('.reader-image')).to.be.null;
   });
 });

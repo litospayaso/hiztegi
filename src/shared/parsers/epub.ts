@@ -1,5 +1,6 @@
 import JSZip from 'jszip';
-import type { ParsedBook, ParsedChapter } from '../types';
+import type { ChapterBlock, ParsedBook, ParsedChapter } from '../types';
+import { AssetCollector, resolveImageBlock, textFromBlocks } from './assets';
 
 const CONTENT_MEDIA_TYPES = new Set(['application/xhtml+xml', 'text/html', 'text/xml', 'application/xml']);
 const BLOCK_TAGS = new Set([
@@ -21,6 +22,7 @@ const BLOCK_TAGS = new Set([
   'TABLE',
   'TR',
 ]);
+const IGNORED_TAGS = new Set(['SCRIPT', 'STYLE', 'NAV']);
 
 const resolveZipPath = (baseDir: string, href: string): string => {
   const url = new URL(href, `https://base.local/${baseDir}/`);
@@ -30,37 +32,74 @@ const resolveZipPath = (baseDir: string, href: string): string => {
 const isContentDocument = (mediaType: string, href: string): boolean =>
   CONTENT_MEDIA_TYPES.has(mediaType) || /\.(x?html?|xml)$/i.test(href);
 
-const extractNodeText = (node: Node): string => {
-  let result = '';
-  node.childNodes.forEach(child => {
-    if (child.nodeType === Node.TEXT_NODE) {
-      result += child.textContent;
-    } else if (child.nodeType === Node.ELEMENT_NODE) {
-      const element = child as HTMLElement;
-      result += extractNodeText(element);
-      if (BLOCK_TAGS.has(element.tagName)) {
-        result += '\n';
-      }
-    }
-  });
-  return result;
-};
+interface ContentParseOptions {
+  base: string;
+  resolveLocal: (path: string) => Promise<Blob | undefined>;
+  collector: AssetCollector;
+}
 
-const normalizeText = (text: string): string =>
-  text
-    .replace(/[ \t]+/g, ' ')
-    .replace(/\n{3,}/g, '\n\n')
-    .trim();
-
-const parseContentDocument = (content: string): { title: string; text: string } => {
+const parseContentDocument = async (
+  content: string,
+  options: ContentParseOptions
+): Promise<{ title: string; blocks: ChapterBlock[] }> => {
   const doc = new DOMParser().parseFromString(content, 'text/html');
   const body = doc.body;
   if (!body) {
-    return { title: '', text: content.trim() };
+    return { title: '', blocks: content.trim() ? [{ type: 'text', text: content.trim() }] : [] };
   }
-  body.querySelectorAll('script, style, nav').forEach(element => element.remove());
-  const heading = body.querySelector('h1, h2, h3')?.textContent?.trim() ?? '';
-  return { title: heading, text: normalizeText(extractNodeText(body)) };
+
+  const headingElement = body.querySelector('h1, h2, h3');
+  const heading = headingElement?.textContent?.trim() ?? '';
+  headingElement?.remove();
+  const blocks: ChapterBlock[] = [];
+  let buffer: string[] = [];
+
+  const flush = (): void => {
+    const text = buffer.join('').replace(/[ \t]+/g, ' ').replace(/\s*\n\s*/g, '\n').trim();
+    if (text !== '') {
+      blocks.push({ type: 'text', text });
+    }
+    buffer = [];
+  };
+
+  const visit = async (node: Node): Promise<void> => {
+    if (node.nodeType === Node.TEXT_NODE) {
+      buffer.push(node.textContent ?? '');
+      return;
+    }
+    if (node.nodeType !== Node.ELEMENT_NODE) {
+      return;
+    }
+    const element = node as HTMLElement;
+    const tag = element.tagName.toLocaleUpperCase();
+    if (IGNORED_TAGS.has(tag)) {
+      return;
+    }
+    if (tag === 'IMG' || tag === 'IMAGE') {
+      flush();
+      const href =
+        element.getAttribute('src') ??
+        element.getAttribute('xlink:href') ??
+        element.getAttribute('href') ??
+        '';
+      const block = await resolveImageBlock(href, element.getAttribute('alt') ?? '', options);
+      if (block) {
+        blocks.push(block);
+      }
+      return;
+    }
+    for (const child of Array.from(node.childNodes)) {
+      await visit(child);
+    }
+    if (BLOCK_TAGS.has(tag)) {
+      flush();
+    }
+  };
+
+  await visit(body);
+  flush();
+
+  return { title: heading, blocks };
 };
 
 export const parseEpub = async (file: File): Promise<ParsedBook> => {
@@ -109,6 +148,7 @@ export const parseEpub = async (file: File): Promise<ParsedBook> => {
     }
   });
 
+  const collector = new AssetCollector();
   const chapters: ParsedChapter[] = [];
   for (const { href, mediaType } of spine) {
     if (!isContentDocument(mediaType, href)) {
@@ -119,12 +159,17 @@ export const parseEpub = async (file: File): Promise<ParsedBook> => {
     if (content === undefined) {
       continue;
     }
-    const parsed = parseContentDocument(content);
+    const parsed = await parseContentDocument(content, {
+      base: `https://base.local/${path}`,
+      resolveLocal: async localPath => zip.file(localPath)?.async('blob'),
+      collector,
+    });
     chapters.push({
       title: parsed.title || String(chapters.length + 1),
-      text: parsed.text,
+      text: textFromBlocks(parsed.blocks),
+      blocks: parsed.blocks,
     });
   }
 
-  return { title, chapters };
+  return { title, chapters, assets: collector.assets };
 };

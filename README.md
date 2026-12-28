@@ -10,9 +10,12 @@ Basque.
 
 ## Features
 
-- Import books from `.txt`, `.md`, `.markdown`, `.html` and `.htm` files.
+- Import books from `.txt`, `.md`, `.markdown`, `.html`, `.htm` and `.epub` files, or in bulk
+  from `.zip` archives (each supported file becomes its own book; relative images inside the
+  ZIP are preserved; unsupported entries are skipped with a summary).
 - Read books paginated word by word, with **known** / **unknown** / **Open Data fallback**
-  highlighting (green / yellow / orange).
+  highlighting (green / yellow / orange), and inline images from Markdown, HTML and EPUB
+  (external URLs, `data:` URIs, sibling files and embedded EPUB assets).
 - Click a word to look it up; declined forms are matched back to their base form using
   the 14 Basque cases (`src/shared/declensions.ts`).
 - Match generated verb forms (roots, future, habitual and completives) directly to their
@@ -86,8 +89,8 @@ hiztegi/
 │       ├── styles.ts          # Design tokens and shared component styles
 │       ├── styles/global.css
 │       ├── types.ts
-│       └── parsers/           # txt, markdown and html implemented
-│                              # (epub/pdf are still stubs)
+│       └── parsers/           # txt, markdown, html and epub implemented
+│                              # (pdf is still a stub)
 ├── scripts/
 │   ├── release.js
 │   ├── generate-opendata-index.mjs # Builds the compact Open Data word index

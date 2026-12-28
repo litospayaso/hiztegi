@@ -48,11 +48,12 @@ describe('component-nav-bar Component Spec:', () => {
     expect(result.length).to.be.equal(0);
   });
 
-  it('renders buttons for home (library) and dictionary', async () => {
+  it('renders buttons for home (library), dictionary and options', async () => {
     await createNavBar();
-    expect(buttons().length).to.equal(2);
+    expect(buttons().length).to.equal(3);
     expect(buttonByLabel('Inicio')).to.not.be.undefined;
     expect(buttonByLabel('Diccionario')).to.not.be.undefined;
+    expect(buttonByLabel('Opciones')).to.not.be.undefined;
   });
 
   it('dispatches a nav-bar-navigation event with the target page', async () => {
@@ -63,6 +64,9 @@ describe('component-nav-bar Component Spec:', () => {
 
     const event2 = clickNavigation('Diccionario');
     expect((event2 as unknown as { detail: { page: string } }).detail.page).to.equal('dictionary');
+
+    const event3 = clickNavigation('Opciones');
+    expect((event3 as unknown as { detail: { page: string } }).detail.page).to.equal('options');
   });
 
   it('marks the active button for the given route', async () => {

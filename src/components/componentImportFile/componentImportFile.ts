@@ -50,18 +50,18 @@ export default class ComponentImportFile extends LitElement {
         class="${this.active ? 'drop-zone active' : 'drop-zone'}"
         role="button"
         tabindex="0"
-        aria-label="Añadir archivos txt, markdown o html"
+        aria-label="Añadir archivos txt, markdown, html, epub o zip"
         @click=${this.openPicker}
         @keydown=${this.onKeyDown}
         @dragover=${this.onDragOver}
         @dragleave=${this.onDragLeave}
         @drop=${this.onDrop}
       >
-        <slot>Arrastra los archivos txt, markdown o html aquí o haz clic para seleccionarlos</slot>
+        <slot>Arrastra los archivos txt, markdown, html, epub o zip aquí o haz clic para seleccionarlos</slot>
       </div>
       <input
         type="file"
-        accept=".txt,.md,.markdown,.html,.htm,text/plain,text/markdown,text/html"
+        accept=".txt,.md,.markdown,.html,.htm,.epub,.zip,text/plain,text/markdown,text/html,application/epub+zip,application/zip,application/x-zip-compressed"
         multiple
         hidden
         @change=${this.onInputChange}

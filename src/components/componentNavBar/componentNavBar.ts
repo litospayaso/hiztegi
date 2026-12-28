@@ -14,6 +14,7 @@ interface NavItem {
 const NAV_ITEMS: NavItem[] = [
   { path: 'library', label: 'Inicio' },
   { path: 'dictionary', label: 'Diccionario' },
+  { path: 'options', label: 'Opciones' },
 ];
 
 export default class ComponentNavBar extends LitElement {

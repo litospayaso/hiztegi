@@ -1,6 +1,41 @@
-import type { ParsedBook, ParsedChapter } from '../types';
+import type { ChapterBlock, ParsedBook, ParsedChapter } from '../types';
+import { textFromBlocks } from './assets';
 
 const PARAGRAPHS_PER_CHAPTER = 15;
+
+export const chaptersFromBlocks = (blocks: ChapterBlock[]): ParsedChapter[] => {
+  const chapters: ParsedChapter[] = [];
+  let current: ChapterBlock[] = [];
+  let paragraphCount = 0;
+
+  const flush = (): void => {
+    if (current.length > 0) {
+      chapters.push({
+        title: String(chapters.length + 1),
+        text: textFromBlocks(current),
+        blocks: current,
+      });
+      current = [];
+      paragraphCount = 0;
+    }
+  };
+
+  for (const block of blocks) {
+    if (block.type === 'text') {
+      if (paragraphCount >= PARAGRAPHS_PER_CHAPTER) {
+        flush();
+      }
+      paragraphCount += 1;
+    }
+    current.push(block);
+  }
+  flush();
+
+  if (chapters.length === 0) {
+    chapters.push({ title: '1', text: '' });
+  }
+  return chapters;
+};
 
 export const chaptersFromParagraphs = (paragraphs: string[]): ParsedChapter[] => {
   const chapters: ParsedChapter[] = [];
@@ -19,7 +54,7 @@ export const chaptersFromParagraphs = (paragraphs: string[]): ParsedChapter[] =>
 };
 
 export const titleFromFileName = (name: string): string =>
-  name.replace(/\.[^.]+$/, '').trim() || 'Untitled';
+  name.replace(/\\/g, '/').split('/').pop()?.replace(/\.[^.]+$/, '').trim() || 'Untitled';
 
 export const parseTxt = async (file: File): Promise<ParsedBook> => {
   const text = await file.text();

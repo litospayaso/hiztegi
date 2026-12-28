@@ -89,4 +89,36 @@ describe('markdown parser Spec:', () => {
     expect(book.chapters).to.have.length(1);
     expect(book.chapters[0].text).to.equal('');
   });
+
+  it('collects markdown images in order without adding them to the text', async () => {
+    const book = await parseMarkdown(
+      makeFile('irudiak.md', '# Tituloa\n\nAurrekoa ![argazkia](https://x.eus/a.png "titulua") Ondorengoa.')
+    );
+
+    expect(book.chapters[0].text).to.equal('Aurrekoa\n\nOndorengoa.');
+    expect(book.chapters[0].blocks).to.deep.equal([
+      { type: 'text', text: 'Aurrekoa' },
+      { type: 'image', src: 'https://x.eus/a.png', alt: 'argazkia' },
+      { type: 'text', text: 'Ondorengoa.' },
+    ]);
+    expect(book.assets ?? []).to.have.length(0);
+  });
+
+  it('resolves relative markdown images from sibling files and deduplicates them', async () => {
+    const image = new File([new Uint8Array([1, 2, 3, 4])], 'irudi.png', { type: 'image/png' });
+    const book = await parseMarkdown(
+      makeFile('liburua.md', '# Tituloa\n\n![lehena](irudi.png)\n\nParagrafoa.\n\n![bigarrena](irudi.png)'),
+      [image]
+    );
+
+    const blocks = book.chapters[0].blocks ?? [];
+    expect(blocks.filter(block => block.type === 'image')).to.have.length(2);
+    expect(blocks[0]).to.include({ type: 'image', alt: 'lehena' });
+    expect(blocks[2]).to.include({ type: 'image', alt: 'bigarrena' });
+    expect((blocks[0] as { assetId?: string }).assetId).to.equal(
+      (blocks[2] as { assetId?: string }).assetId
+    );
+    expect(book.assets).to.have.length(1);
+    expect(book.assets?.[0].blob.size).to.equal(4);
+  });
 });

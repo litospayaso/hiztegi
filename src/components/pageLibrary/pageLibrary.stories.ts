@@ -1,6 +1,7 @@
 import './index';
 import type { Meta, StoryObj } from '@storybook/web-components-vite';
 import { overrideApi } from '../../shared/test-helper';
+import { expandImportFiles } from '../../shared/parsers';
 import type { Book, ParsedBook } from '../../shared/types';
 
 const sampleBook: Book = {
@@ -24,6 +25,7 @@ const api = {
     title: 'Fitxategia',
     chapters: [{ title: '1', text: 'Kaixo mundua!' }],
   }),
+  expandImportFiles,
 };
 
 const render = () => {

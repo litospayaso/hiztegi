@@ -47,14 +47,16 @@ describe('component-import-file Component Spec:', () => {
     expect(clicked).to.equal(true);
   });
 
-  it('accepts txt, markdown and html files', () => {
+  it('accepts txt, markdown, html, epub and zip files', () => {
     const input = shadow.querySelector('input[type="file"]') as HTMLInputElement;
-    expect(input.accept).to.equal('.txt,.md,.markdown,.html,.htm,text/plain,text/markdown,text/html');
+    expect(input.accept).to.equal(
+      '.txt,.md,.markdown,.html,.htm,.epub,.zip,text/plain,text/markdown,text/html,application/epub+zip,application/zip,application/x-zip-compressed'
+    );
   });
 
   it('announces the supported formats on the drop zone', () => {
     const zone = shadow.querySelector('.drop-zone') as HTMLElement;
-    expect(zone.getAttribute('aria-label')).to.equal('Añadir archivos txt, markdown o html');
+    expect(zone.getAttribute('aria-label')).to.equal('Añadir archivos txt, markdown, html, epub o zip');
   });
 
   it('emits files-selected when files are dropped', done => {

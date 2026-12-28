@@ -2,12 +2,13 @@ import { css, html } from 'lit';
 import { property, state } from 'lit/decorators.js';
 import type { PropertyValues } from 'lit';
 import { api } from '../../shared/api.decorator';
-import { getBook, getChapters, getProgress, saveProgress } from '../../shared/bookStore';
+import { getAssets, getBook, getChapters, getProgress, saveProgress } from '../../shared/bookStore';
 import { getAllEntries, resolve, upsertEntry } from '../../shared/dictionaryStore';
 import { loadOpenDataIndex, lookupOpenData } from '../../shared/openDataStore';
 import { loadVerbIndex, lookupVerb } from '../../shared/verbStore';
+import { countChapterPages } from '../../shared/pagination';
 import { styles } from '../../shared/styles';
-import type { Book, Chapter, DictionaryEntry, OpenDataEntry, VerbEntry } from '../../shared/types';
+import type { Book, Chapter, DictionaryEntry, ImageAsset, OpenDataEntry, VerbEntry } from '../../shared/types';
 import Page from '../../shared/page';
 import '../componentTextReader/index';
 import '../componentWordTooltip/index';
@@ -17,6 +18,7 @@ import '../componentIframePanel/index';
 interface PageReadingApi {
   getBook: typeof getBook;
   getChapters: typeof getChapters;
+  getAssets: typeof getAssets;
   getProgress: typeof getProgress;
   saveProgress: typeof saveProgress;
   getAllEntries: typeof getAllEntries;
@@ -40,6 +42,7 @@ interface WordTooltipData {
 @api({
   getBook,
   getChapters,
+  getAssets,
   getProgress,
   saveProgress,
   getAllEntries,
@@ -142,6 +145,9 @@ export default class PageReading extends Page<PageReadingApi> {
   private pageIndex = 0;
 
   @state()
+  private pageCount = 1;
+
+  @state()
   private dictionary: DictionaryEntry[] = [];
 
   @state()
@@ -180,7 +186,34 @@ export default class PageReading extends Page<PageReadingApi> {
   @state()
   private selectedWord = '';
 
+  @state()
+  private assets: Record<string, string> = {};
+
+  private assetUrls: string[] = [];
+
   private loadStarted = false;
+
+  disconnectedCallback(): void {
+    this.clearAssetUrls();
+    super.disconnectedCallback();
+  }
+
+  private clearAssetUrls(): void {
+    this.assetUrls.forEach(url => URL.revokeObjectURL(url));
+    this.assetUrls = [];
+    this.assets = {};
+  }
+
+  private setAssets(assets: ImageAsset[]): void {
+    this.clearAssetUrls();
+    this.assets = Object.fromEntries(
+      assets.map(asset => {
+        const url = URL.createObjectURL(asset.blob);
+        this.assetUrls.push(url);
+        return [asset.id, url];
+      })
+    );
+  }
 
   protected willUpdate(changed: PropertyValues): void {
     if (changed.has('bookId') && this.bookId) {
@@ -209,6 +242,10 @@ export default class PageReading extends Page<PageReadingApi> {
     return this.getQueryParamsURL().get('bookId') ?? '';
   }
 
+  private computePageCount(blocks: Chapter['blocks'], text: string, pageSize = 100): number {
+    return countChapterPages(blocks, text, pageSize);
+  }
+
   private async loadBook(id: string): Promise<void> {
     if (!id) {
       this.error = 'No se ha indicado ningún libro.';
@@ -229,12 +266,13 @@ export default class PageReading extends Page<PageReadingApi> {
       this.loading = false;
       return;
     }
-    const [chapters, progress, entries, opendataIndex, verbIndex] = await Promise.all([
+    const [chapters, progress, entries, opendataIndex, verbIndex, assets] = await Promise.all([
       this.api.getChapters(id),
       this.api.getProgress(id),
       this.api.getAllEntries(),
       this.api.loadOpenDataIndex(),
       this.api.loadVerbIndex(),
+      this.api.getAssets(id),
     ]);
     const lastChapter = Math.max(0, chapters.length - 1);
     this.book = book;
@@ -242,8 +280,11 @@ export default class PageReading extends Page<PageReadingApi> {
     this.dictionary = entries;
     this.opendataIndex = opendataIndex;
     this.verbIndex = verbIndex;
+    this.setAssets(assets);
     this.chapterIndex = Math.min(progress?.chapterIndex ?? 0, lastChapter);
-    this.pageIndex = progress?.pageIndex ?? 0;
+    const chapter = this.chapters[this.chapterIndex];
+    this.pageCount = this.computePageCount(chapter?.blocks, chapter?.text ?? '');
+    this.pageIndex = Math.min(progress?.pageIndex ?? 0, Math.max(0, this.pageCount - 1));
     this.loading = false;
   }
 
@@ -256,8 +297,11 @@ export default class PageReading extends Page<PageReadingApi> {
   }
 
   private async onPageChange(event: Event): Promise<void> {
-    const { pageIndex } = (event as CustomEvent<{ pageIndex: number }>).detail;
+    const { pageIndex, pageCount } = (event as CustomEvent<{ pageIndex: number; pageCount: number }>).detail;
     this.pageIndex = pageIndex;
+    if (pageCount) {
+      this.pageCount = pageCount;
+    }
     await this.persistProgress();
   }
 
@@ -267,15 +311,35 @@ export default class PageReading extends Page<PageReadingApi> {
     }
   }
 
+  private async onPreviousChapterEnd(): Promise<void> {
+    if (this.chapterIndex > 0) {
+      const previousChapter = this.chapters[this.chapterIndex - 1];
+      const lastPage = Math.max(0, this.computePageCount(previousChapter?.blocks, previousChapter?.text ?? '') - 1);
+      await this.loadChapter(this.chapterIndex - 1, lastPage);
+    }
+  }
+
   private async onNextChapter(): Promise<void> {
     if (this.chapterIndex < this.chapters.length - 1) {
       await this.loadChapter(this.chapterIndex + 1);
     }
   }
 
-  private async loadChapter(index: number): Promise<void> {
+  private async onChapterNavigation(event: Event): Promise<void> {
+    const { direction } = (event as CustomEvent<{ direction: 'previous' | 'next' }>).detail;
+    if (direction === 'previous') {
+      await this.onPreviousChapterEnd();
+      return;
+    }
+    await this.onNextChapter();
+  }
+
+  private async loadChapter(index: number, pageIndex = 0): Promise<void> {
     this.chapterIndex = index;
-    this.pageIndex = 0;
+    const chapter = this.chapters[index];
+    this.pageCount = this.computePageCount(chapter?.blocks, chapter?.text ?? '');
+    const lastPage = Math.max(0, this.pageCount - 1);
+    this.pageIndex = Math.min(Math.max(0, pageIndex), lastPage);
     await this.persistProgress();
   }
 
@@ -336,14 +400,29 @@ export default class PageReading extends Page<PageReadingApi> {
     this.dictFormEntry = undefined;
   }
 
-  private toggleItzuliPanel(): void {
-    this.showItzuliPanel = !this.showItzuliPanel;
-    localStorage.setItem('hiztegi-itzuli-panel-open', String(this.showItzuliPanel));
-  }
-
   private onItzuliToggle(event: Event): void {
     const { open } = (event as CustomEvent<{ open: boolean }>).detail;
     this.showItzuliPanel = open;
+  }
+
+  private renderChapterControls(isFirst: boolean, isLast: boolean) {
+    return html`
+      <div class="chapter-controls">
+        <button class="hzt-button" ?disabled=${isFirst} @click=${this.onPreviousChapter}>
+          Capítulo anterior
+        </button>
+        <span class="chapter-info"
+          >Capítulo ${this.chapterIndex + 1} de ${this.chapters.length}</span
+        >
+        <button
+          class="hzt-button hzt-button--primary"
+          ?disabled=${isLast}
+          @click=${this.onNextChapter}
+        >
+          Capítulo siguiente
+        </button>
+      </div>
+    `;
   }
 
   render() {
@@ -372,42 +451,27 @@ export default class PageReading extends Page<PageReadingApi> {
         <header>
           <div class="toolbar">
             <h1>${this.book.title}</h1>
-          <button class="hzt-button hzt-button--text" @click=${() => this.triggerPageNavigation({ page: 'library' })}>
+          <button class="hzt-button hzt-button--outline" @click=${() => this.triggerPageNavigation({ page: 'library' })}>
               Volver a la biblioteca
             </button>
           </div>
           <p class="chapter-title">${chapter.title}</p>
-          <div class="chapter-controls">
-            <button class="hzt-button" ?disabled=${isFirst} @click=${this.onPreviousChapter}>
-              Capítulo anterior
-            </button>
-            <span class="chapter-info"
-              >Capítulo ${this.chapterIndex + 1} de ${this.chapters.length}</span
-            >
-            <button
-              class="hzt-button hzt-button--primary"
-              ?disabled=${isLast}
-              @click=${this.onNextChapter}
-            >
-              Capítulo siguiente
-            </button>
-            <button
-              class="hzt-button ${this.showItzuliPanel ? 'hzt-button--primary' : ''}"
-              @click=${this.toggleItzuliPanel}
-            >
-              Itzuli
-            </button>
-          </div>
+          ${this.renderChapterControls(isFirst, isLast)}
         </header>
 
         <div class="reading-content">
           <component-text-reader
             .text=${chapter.text}
+            .blocks=${chapter.blocks}
+            .assets=${this.assets}
             .dictionary=${this.dictionary}
             .opendataIndex=${this.opendataIndex}
             .verbIndex=${this.verbIndex}
             .pageIndex=${this.pageIndex}
+            .hasPreviousChapter=${!isFirst}
+            .hasNextChapter=${!isLast}
             @page-change=${this.onPageChange}
+            @chapter-navigation=${this.onChapterNavigation}
             @word-click=${this.onWordClick}
           ></component-text-reader>
 
@@ -421,6 +485,8 @@ export default class PageReading extends Page<PageReadingApi> {
               `
             : ''}
         </div>
+
+
 
         ${this.tooltip
           ? html`

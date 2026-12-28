@@ -36,13 +36,13 @@ const designTokens = css`
   :host {
     /* Typography */
     --hzt-font-display: 'Anton', 'Arial Black', 'Noto Sans', system-ui, sans-serif;
-    --hzt-font-body: 'Noto Sans', system-ui, -apple-system, 'Segoe UI', Arial, sans-serif;
+    --hzt-font-body: var(--hzt-app-font-body, 'Noto Sans', system-ui, -apple-system, 'Segoe UI', Arial, sans-serif);
     --hzt-font-mono: 'JetBrains Mono', ui-monospace, 'SF Mono', Consolas, monospace;
 
-    --hzt-size-display: 28px;
-    --hzt-size-title: 22px;
+    --hzt-size-display: var(--hzt-app-size-display, 28px);
+    --hzt-size-title: var(--hzt-app-size-title, 22px);
     --hzt-size-stamp: 15px;
-    --hzt-size-body: 14px;
+    --hzt-size-body: var(--hzt-app-size-body, 14px);
     --hzt-size-label: 12px;
     --hzt-size-mono: 12px;
 
@@ -93,12 +93,34 @@ const themeTokens = css`
     --hzt-on-error: var(--hzt-app-on-error, #ffffff);
     --hzt-mark: var(--hzt-app-mark, #ffd60a);
     --hzt-on-mark: var(--hzt-app-on-mark, #1b150d);
+    --hzt-mark-known: var(--hzt-app-mark-known, transparent);
+    --hzt-on-mark-known: var(--hzt-app-on-mark-known, var(--hzt-app-ink, #1b150d));
     --hzt-opendata: var(--hzt-app-opendata, #f28c28);
     --hzt-on-opendata: var(--hzt-app-on-opendata, #1b150d);
-    --hzt-verb: var(--hzt-app-verb, #2f8f83);
+    --hzt-verb: var(--hzt-app-verb, #1f6f66);
     --hzt-on-verb: var(--hzt-app-on-verb, #ffffff);
+    --hzt-swatch-theme-mark: var(--hzt-app-theme-mark, #ffd60a);
+    --hzt-swatch-theme-opendata: var(--hzt-app-theme-opendata, #f28c28);
     --hzt-grid-opacity: var(--hzt-app-grid-opacity, 0.05);
     --hzt-screentone-opacity: var(--hzt-app-screentone-opacity, 0.16);
+
+    /* Highlight style drivers (overridable by settings) */
+    --hzt-mark-shadow: var(--hzt-app-mark-shadow, 2px 2px 0 var(--hzt-shadow));
+    --hzt-mark-known-shadow: var(--hzt-app-mark-known-shadow, none);
+    --hzt-opendata-shadow: var(--hzt-app-opendata-shadow, 2px 2px 0 var(--hzt-shadow));
+    --hzt-verb-shadow: var(--hzt-app-verb-shadow, 2px 2px 0 var(--hzt-shadow));
+    --hzt-known-weight: var(--hzt-app-known-weight, 700);
+    --hzt-known-style: var(--hzt-app-known-style, normal);
+    --hzt-unknown-weight: var(--hzt-app-unknown-weight, 400);
+    --hzt-unknown-style: var(--hzt-app-unknown-style, normal);
+    --hzt-opendata-weight: var(--hzt-app-opendata-weight, 400);
+    --hzt-opendata-style: var(--hzt-app-opendata-style, normal);
+    --hzt-verb-weight: var(--hzt-app-verb-weight, 400);
+    --hzt-verb-style: var(--hzt-app-verb-style, normal);
+    --hzt-known-decoration: var(--hzt-app-known-decoration, none);
+    --hzt-unknown-decoration: var(--hzt-app-unknown-decoration, none);
+    --hzt-opendata-decoration: var(--hzt-app-opendata-decoration, none);
+    --hzt-verb-decoration: var(--hzt-app-verb-decoration, none);
   }
 
   :host([data-theme='day']) {
@@ -113,9 +135,11 @@ const themeTokens = css`
     --hzt-on-error: #ffffff;
     --hzt-mark: #ffd60a;
     --hzt-on-mark: #1b150d;
+    --hzt-mark-known: transparent;
+    --hzt-on-mark-known: #1b150d;
     --hzt-opendata: #f28c28;
     --hzt-on-opendata: #1b150d;
-    --hzt-verb: #2f8f83;
+    --hzt-verb: #1f6f66;
     --hzt-on-verb: #ffffff;
     --hzt-grid-opacity: 0.05;
     --hzt-screentone-opacity: 0.16;
@@ -133,12 +157,36 @@ const themeTokens = css`
     --hzt-on-error: #1b150d;
     --hzt-mark: #e0b400;
     --hzt-on-mark: #0c0a07;
+    --hzt-mark-known: transparent;
+    --hzt-on-mark-known: #f0e9da;
     --hzt-opendata: #ff9f43;
     --hzt-on-opendata: #0c0a07;
     --hzt-verb: #4ec9b0;
     --hzt-on-verb: #0c0a07;
     --hzt-grid-opacity: 0.06;
     --hzt-screentone-opacity: 0.2;
+  }
+
+  :host([data-theme='amoled']) {
+    color-scheme: dark;
+    --hzt-paper: #000000;
+    --hzt-panel: #0a0a0a;
+    --hzt-well: #141414;
+    --hzt-ink: #f2f2f2;
+    --hzt-muted: #a0a0a0;
+    --hzt-shadow: #000000;
+    --hzt-error: #ff6b5e;
+    --hzt-on-error: #000000;
+    --hzt-mark: #e0b400;
+    --hzt-on-mark: #000000;
+    --hzt-mark-known: transparent;
+    --hzt-on-mark-known: #f2f2f2;
+    --hzt-opendata: #ff9f43;
+    --hzt-on-opendata: #000000;
+    --hzt-verb: #4ec9b0;
+    --hzt-on-verb: #000000;
+    --hzt-grid-opacity: 0.04;
+    --hzt-screentone-opacity: 0.12;
   }
 
   :host([data-theme='nord']) {
@@ -153,8 +201,10 @@ const themeTokens = css`
     --hzt-on-error: #20242e;
     --hzt-mark: #ebcb8b;
     --hzt-on-mark: #2e3440;
+    --hzt-mark-known: transparent;
+    --hzt-on-mark-known: #eceff4;
     --hzt-opendata: #d08770;
-    --hzt-on-opendata: #2e3440;
+    --hzt-on-opendata: #20242e;
     --hzt-verb: #8fbcbb;
     --hzt-on-verb: #2e3440;
     --hzt-grid-opacity: 0.05;

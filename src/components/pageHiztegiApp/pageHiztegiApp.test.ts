@@ -63,6 +63,13 @@ describe('page-hiztegi-app Component Spec:', () => {
     expect(pageEl('page-library')).to.be.null;
   });
 
+  it('renders the options page when page=options', async () => {
+    window.history.replaceState({}, '', `${window.location.pathname}?page=options`);
+    await createApp();
+    await new Promise(resolve => setTimeout(resolve, 100));
+    expect(pageEl('page-options')).to.not.be.null;
+  });
+
   it('renders the reading page passing the bookId from the query param', async () => {
     window.history.replaceState({}, '', `${window.location.pathname}?page=reading&bookId=b1`);
     await createApp();
@@ -101,6 +108,17 @@ describe('page-hiztegi-app Component Spec:', () => {
 
     expect(navigations).to.deep.equal([{ page: 'dictionary' }]);
     expect(pageEl('page-dictionary')).to.not.be.null;
+  });
+
+  it('navigates to options from nav bar', async () => {
+    const navigations: Record<string, string>[] = [];
+    await createApp({ mock: { navigateToPage: (params: Record<string, string>) => navigations.push(params) } });
+
+    navClick('Opciones');
+    await (element as unknown as PageHiztegiApp).updateComplete;
+
+    expect(navigations).to.deep.equal([{ page: 'options' }]);
+    expect(pageEl('page-options')).to.not.be.null;
   });
 
   it('inherits the Page helpers', async () => {

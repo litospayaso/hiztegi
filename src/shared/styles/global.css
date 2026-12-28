@@ -7,9 +7,8 @@
  * into the --hzt-* tokens. Components fall back to the Day palette when this
  * sheet is not loaded.
  *
- * Link this file from the app entry (index.html) and Storybook
- * (.storybook/preview-head.html):
- *   <link rel="stylesheet" href="/src/shared/styles/global.css">
+ * User settings (src/shared/settings.ts) may override these by setting inline
+ * --hzt-app-* properties on :root; inline styles win over these theme defaults.
  */
 
 :root {
@@ -22,14 +21,28 @@
   --hzt-app-shadow: #1b150d;
   --hzt-app-error: #b3261e;
   --hzt-app-on-error: #ffffff;
+  --hzt-app-mark: #ffd60a;
+  --hzt-app-on-mark: #1b150d;
+  --hzt-app-mark-known: transparent;
+  --hzt-app-on-mark-known: var(--hzt-app-ink);
+  --hzt-app-theme-mark: #ffd60a;
+  --hzt-app-theme-opendata: #f28c28;
   --hzt-app-opendata: #f28c28;
   --hzt-app-on-opendata: #1b150d;
-  --hzt-app-verb: #2f8f83;
+  --hzt-app-verb: #1f6f66;
   --hzt-app-on-verb: #ffffff;
   --hzt-app-grid-opacity: 0.05;
   --hzt-app-screentone-opacity: 0.16;
   --hzt-app-accent: #d8202a;
   --hzt-app-on-accent: #ffffff;
+  --hzt-app-font-body: 'Noto Sans', system-ui, -apple-system, 'Segoe UI', Arial, sans-serif;
+  --hzt-app-size-body: 14px;
+  --hzt-app-size-title: 22px;
+  --hzt-app-size-display: 28px;
+  --hzt-app-known-decoration: none;
+  --hzt-app-unknown-decoration: none;
+  --hzt-app-opendata-decoration: none;
+  --hzt-app-verb-decoration: none;
 
   background-color: var(--hzt-app-paper);
   color: var(--hzt-app-ink);
@@ -45,6 +58,12 @@
   --hzt-app-shadow: #000000;
   --hzt-app-error: #ff6b5e;
   --hzt-app-on-error: #1b150d;
+  --hzt-app-mark: #e0b400;
+  --hzt-app-on-mark: #0c0a07;
+  --hzt-app-mark-known: transparent;
+  --hzt-app-on-mark-known: var(--hzt-app-ink);
+  --hzt-app-theme-mark: #e0b400;
+  --hzt-app-theme-opendata: #ff9f43;
   --hzt-app-opendata: #ff9f43;
   --hzt-app-on-opendata: #0c0a07;
   --hzt-app-verb: #4ec9b0;
@@ -53,18 +72,48 @@
   --hzt-app-screentone-opacity: 0.2;
 }
 
+:root[data-theme='amoled'] {
+  color-scheme: dark;
+  --hzt-app-paper: #000000;
+  --hzt-app-panel: #0a0a0a;
+  --hzt-app-well: #141414;
+  --hzt-app-ink: #f2f2f2;
+  --hzt-app-muted: #a0a0a0;
+  --hzt-app-shadow: #000000;
+  --hzt-app-error: #ff6b5e;
+  --hzt-app-on-error: #000000;
+  --hzt-app-mark: #e0b400;
+  --hzt-app-on-mark: #000000;
+  --hzt-app-mark-known: transparent;
+  --hzt-app-on-mark-known: var(--hzt-app-ink);
+  --hzt-app-theme-mark: #e0b400;
+  --hzt-app-theme-opendata: #ff9f43;
+  --hzt-app-opendata: #ff9f43;
+  --hzt-app-on-opendata: #000000;
+  --hzt-app-verb: #4ec9b0;
+  --hzt-app-on-verb: #000000;
+  --hzt-app-grid-opacity: 0.04;
+  --hzt-app-screentone-opacity: 0.12;
+}
+
 :root[data-theme='nord'] {
   color-scheme: dark;
   --hzt-app-paper: #2e3440;
   --hzt-app-panel: #3b4252;
   --hzt-app-well: #434c5e;
   --hzt-app-ink: #eceff4;
-  --hzt-app-muted: #9aa5bd;
+  --hzt-app-muted: #a9b4c8;
   --hzt-app-shadow: #20242e;
   --hzt-app-error: #e5818a;
   --hzt-app-on-error: #20242e;
+  --hzt-app-mark: #ebcb8b;
+  --hzt-app-on-mark: #2e3440;
+  --hzt-app-mark-known: transparent;
+  --hzt-app-on-mark-known: var(--hzt-app-ink);
+  --hzt-app-theme-mark: #ebcb8b;
+  --hzt-app-theme-opendata: #d08770;
   --hzt-app-opendata: #d08770;
-  --hzt-app-on-opendata: #2e3440;
+  --hzt-app-on-opendata: #20242e;
   --hzt-app-verb: #8fbcbb;
   --hzt-app-on-verb: #2e3440;
   --hzt-app-grid-opacity: 0.05;

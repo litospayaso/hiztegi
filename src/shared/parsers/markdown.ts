@@ -1,11 +1,18 @@
-import type { ParsedBook, ParsedChapter } from '../types';
-import { chaptersFromParagraphs, titleFromFileName } from './txt';
+import type { ChapterBlock, ParsedBook, ParsedChapter } from '../types';
+import {
+  AssetCollector,
+  createSiblingResolver,
+  resolveImageBlock,
+  textFromBlocks,
+} from './assets';
+import { chaptersFromBlocks, titleFromFileName } from './txt';
 
 const HEADING_RE = /^(#{1,6})\s+(.*)$/;
 const FENCE_RE = /^(?:```|~~~)/;
 const BLOCKQUOTE_RE = /^>\s?/;
 const LIST_MARKER_RE = /^\s*(?:[-*+]|\d+[.)])\s+/;
 const HR_RE = /^\s*(?:-{3,}|\*{3,}|_{3,})\s*$/;
+const IMAGE_INLINE_RE = /!\[([^\]]*)\]\((<[^>]+>|[^)\s]+)(?:\s+"[^"]*")?\)/g;
 
 const stripInline = (line: string): string =>
   line
@@ -19,33 +26,64 @@ const stripInline = (line: string): string =>
     .replace(/~~([^~]+)~~/g, '$1')
     .trim();
 
-const paragraphsFromLines = (lines: string[]): string[] => {
-  const paragraphs: string[] = [];
-  let buffer: string[] = [];
-  for (const line of lines) {
-    if (line === '') {
-      if (buffer.length > 0) {
-        paragraphs.push(buffer.join('\n'));
-        buffer = [];
-      }
-    } else {
-      buffer.push(line);
-    }
-  }
-  if (buffer.length > 0) {
-    paragraphs.push(buffer.join('\n'));
-  }
-  return paragraphs;
+const baseForFile = (name: string): string => {
+  const dir = name.replace(/\\/g, '/').split('/').slice(0, -1).join('/');
+  return `https://base.local/${dir}/`;
 };
 
-export const parseMarkdown = async (file: File): Promise<ParsedBook> => {
+export const parseMarkdown = async (file: File, siblings: File[] = []): Promise<ParsedBook> => {
   const text = await file.text();
   const lines = text.split('\n');
+  const collector = new AssetCollector();
+  const options = {
+    base: baseForFile(file.name),
+    resolveLocal: createSiblingResolver(siblings),
+    collector,
+  };
 
   const chapters: ParsedChapter[] = [];
   let currentTitle: string | null = null;
-  let buffer: string[] = [];
+  let blocks: ChapterBlock[] = [];
   let inFence = false;
+  let breakParagraph = false;
+
+  const appendLine = (lineBlocks: ChapterBlock[]): void => {
+    for (const block of lineBlocks) {
+      const last = blocks[blocks.length - 1];
+      if (!breakParagraph && block.type === 'text' && last?.type === 'text') {
+        blocks[blocks.length - 1] = { type: 'text', text: `${last.text}\n${block.text}` };
+      } else {
+        blocks.push(block);
+      }
+      breakParagraph = false;
+    }
+  };
+
+  const parseLine = async (rawLine: string): Promise<ChapterBlock[]> => {
+    const result: ChapterBlock[] = [];
+    const cleaned = rawLine.replace(BLOCKQUOTE_RE, '').replace(LIST_MARKER_RE, '');
+    let lastIndex = 0;
+    IMAGE_INLINE_RE.lastIndex = 0;
+    let match: RegExpExecArray | null;
+    while ((match = IMAGE_INLINE_RE.exec(cleaned)) !== null) {
+      const before = stripInline(cleaned.slice(lastIndex, match.index));
+      if (before !== '') {
+        result.push({ type: 'text', text: before });
+      }
+      const alt = match[1] ?? '';
+      const href = (match[2] ?? '').replace(/^<|>$/g, '');
+      const image = await resolveImageBlock(href, alt, options);
+      if (image) {
+        result.push(image);
+      }
+      lastIndex = match.index + match[0].length;
+    }
+    const after = stripInline(cleaned.slice(lastIndex));
+    if (after !== '') {
+      result.push({ type: 'text', text: after });
+    }
+    return result;
+  };
 
   const flushChapter = (): void => {
     if (currentTitle === null) {
@@ -53,10 +91,11 @@ export const parseMarkdown = async (file: File): Promise<ParsedBook> => {
     }
     chapters.push({
       title: currentTitle,
-      text: paragraphsFromLines(buffer).join('\n\n'),
+      text: textFromBlocks(blocks),
+      blocks,
     });
     currentTitle = null;
-    buffer = [];
+    blocks = [];
   };
 
   const startChapter = (title: string): void => {
@@ -77,15 +116,13 @@ export const parseMarkdown = async (file: File): Promise<ParsedBook> => {
       if (FENCE_RE.test(trimmed)) {
         inFence = false;
       } else {
-        buffer.push(rawLine);
+        appendLine([{ type: 'text', text: rawLine }]);
       }
       continue;
     }
 
     if (trimmed === '') {
-      if (buffer.length > 0) {
-        buffer.push('');
-      }
+      breakParagraph = true;
       continue;
     }
 
@@ -97,7 +134,7 @@ export const parseMarkdown = async (file: File): Promise<ParsedBook> => {
       } else {
         const content = stripInline(heading[2]);
         if (content !== '') {
-          buffer.push(content);
+          appendLine([{ type: 'text', text: content }]);
         }
       }
       continue;
@@ -107,19 +144,14 @@ export const parseMarkdown = async (file: File): Promise<ParsedBook> => {
       continue;
     }
 
-    let content = stripInline(rawLine.replace(BLOCKQUOTE_RE, '').replace(LIST_MARKER_RE, ''));
-    if (content !== '') {
-      buffer.push(content);
-    }
+    appendLine(await parseLine(rawLine));
   }
 
   flushChapter();
 
   return {
     title: titleFromFileName(file.name),
-    chapters:
-      chapters.length > 0
-        ? chapters
-        : chaptersFromParagraphs(paragraphsFromLines(buffer)),
+    chapters: chapters.length > 0 ? chapters : chaptersFromBlocks(blocks),
+    assets: collector.assets,
   };
 };

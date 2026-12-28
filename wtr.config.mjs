@@ -15,12 +15,30 @@ const getLogs = ({ type }) => {
   return type === 'error' || type === 'warning';
 };
 
+const jszipShimPlugin = () => ({
+  name: 'jszip-shim',
+  resolveImport({ source }) {
+    if (source === 'jszip') {
+      return '/__web-dev-server__/jszip-shim.js';
+    }
+  },
+  serve(context) {
+    if (context.path === '/__web-dev-server__/jszip-shim.js') {
+      return { type: 'js', body: 'export default window.JSZip;' };
+    }
+  },
+});
+
 export default {
   filterBrowserLogs: getLogs,
   files: ['src/components/**/*.test.ts', 'src/shared/**/*.test.ts'],
   rootDir: '.',
   port: 6969,
+  testRunnerHtml: testFrameworkImport =>
+    `<!DOCTYPE html><html><head><script src="/node_modules/jszip/dist/jszip.min.js"></script></head>` +
+    `<body><script type="module" src="${testFrameworkImport}"></script></body></html>`,
   plugins: [
+    jszipShimPlugin(),
     fromRollup(typescriptPaths)({
       preserveExtensions: true,
       absolute: false,
@@ -29,7 +47,7 @@ export default {
       },
     }),
     fromRollup(commonjs)({
-      include: [/node_modules\/jszip\//],
+      include: [/node_modules\/jszip\/lib\//],
     }),
     esbuildPlugin({
       ts: true,

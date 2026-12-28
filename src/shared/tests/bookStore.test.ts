@@ -1,6 +1,8 @@
 import { expect } from '@esm-bundle/chai';
 import {
   deleteBook,
+  getAsset,
+  getAssets,
   getBook,
   getBooks,
   getChapter,
@@ -75,12 +77,47 @@ describe('bookStore Spec:', () => {
     expect(await getProgress(book.id)).to.deep.equal({ bookId: book.id, chapterIndex: 1, pageIndex: 4 });
   });
 
-  it('deletes a book cascading chapters and progress', async () => {
-    const book = await importBook(parsed, 'txt');
+  it('imports and retrieves image assets together with chapters', async () => {
+    const blob = new Blob([new Uint8Array([1, 2, 3])], { type: 'image/png' });
+    const withImages: ParsedBook = {
+      ...parsed,
+      chapters: [
+        {
+          title: '1',
+          text: 'lehen kapitulua',
+          blocks: [
+            { type: 'text', text: 'lehen kapitulua' },
+            { type: 'image', assetId: 'img-1', alt: 'irudia' },
+          ],
+        },
+      ],
+      assets: [{ id: 'img-1', mimeType: 'image/png', blob }],
+    };
+    const book = await importBook(withImages, 'html');
+    const chapters = await getChapters(book.id);
+    expect(chapters[0].blocks).to.deep.equal([
+      { type: 'text', text: 'lehen kapitulua' },
+      { type: 'image', assetId: 'img-1', alt: 'irudia' },
+    ]);
+    const assets = await getAssets(book.id);
+    expect(assets).to.have.length(1);
+    expect(assets[0].bookId).to.be.equal(book.id);
+    expect(assets[0].mimeType).to.be.equal('image/png');
+    expect((await getAsset('img-1'))?.id).to.be.equal('img-1');
+  });
+
+  it('deletes a book cascading chapters, progress and assets', async () => {
+    const blob = new Blob([new Uint8Array([1, 2, 3])], { type: 'image/png' });
+    const book = await importBook(
+      { ...parsed, assets: [{ id: 'img-del', mimeType: 'image/png', blob }] },
+      'epub'
+    );
     await saveProgress({ bookId: book.id, chapterIndex: 0, pageIndex: 0 });
     await deleteBook(book.id);
     expect(await getBook(book.id)).to.be.equal(undefined);
     expect(await getChapters(book.id)).to.have.length(0);
     expect(await getProgress(book.id)).to.be.equal(undefined);
+    expect(await getAssets(book.id)).to.have.length(0);
+    expect(await getAsset('img-del')).to.be.equal(undefined);
   });
 });

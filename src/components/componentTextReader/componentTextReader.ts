@@ -3,17 +3,22 @@ import { property } from 'lit/decorators.js';
 import type { PropertyValues } from 'lit';
 import { tokenize } from '../../shared/tokenizer';
 import type { Token } from '../../shared/tokenizer';
+import { paginateSegments, segmentsFromBlocks } from '../../shared/pagination';
 import { detectSuffixes } from '../../shared/declensions';
 import { styles } from '../../shared/styles';
-import type { DictionaryEntry, WordStatus } from '../../shared/types';
+import type { ChapterBlock, DictionaryEntry, WordStatus } from '../../shared/types';
 
 export interface ComponentTextReaderInterface {
   text?: string;
+  blocks?: ChapterBlock[];
+  assets?: Record<string, string>;
   dictionary?: DictionaryEntry[];
   opendataIndex?: ReadonlySet<string>;
   verbIndex?: ReadonlySet<string>;
   pageSize?: number;
   pageIndex?: number;
+  hasPreviousChapter?: boolean;
+  hasNextChapter?: boolean;
 }
 
 interface WordResolution {
@@ -40,30 +45,59 @@ export default class ComponentTextReader extends LitElement {
         overflow-wrap: break-word;
       }
 
+      .reader-figure {
+        margin: 1rem 0;
+        text-align: center;
+      }
+
+      .reader-image {
+        display: block;
+        max-width: 100%;
+        max-height: 70vh;
+        margin: 0 auto;
+        border: 2px solid var(--hzt-ink);
+        box-shadow: var(--hzt-shadow-button);
+        object-fit: contain;
+      }
+
       .word {
         cursor: pointer;
       }
 
       .word--known {
-        font-weight: 700;
+        background: var(--hzt-mark-known);
+        color: var(--hzt-on-mark-known);
+        box-shadow: var(--hzt-mark-known-shadow);
+        font-weight: var(--hzt-known-weight);
+        font-style: var(--hzt-known-style);
+        text-decoration: var(--hzt-known-decoration);
       }
 
       .word--unknown {
         background: var(--hzt-mark);
         color: var(--hzt-on-mark);
-        box-shadow: 2px 2px 0 var(--hzt-shadow);
+        box-shadow: var(--hzt-mark-shadow);
+        font-weight: var(--hzt-unknown-weight);
+        font-style: var(--hzt-unknown-style);
+        text-decoration: var(--hzt-unknown-decoration);
       }
 
       .word--opendata {
         background: var(--hzt-opendata);
         color: var(--hzt-on-opendata);
-        box-shadow: 2px 2px 0 var(--hzt-shadow);
+        box-shadow: var(--hzt-opendata-shadow);
+        font-weight: var(--hzt-opendata-weight);
+        font-style: var(--hzt-opendata-style);
+        text-decoration: var(--hzt-opendata-decoration);
       }
 
       .word--verb {
         background: var(--hzt-verb);
         color: var(--hzt-on-verb);
-        box-shadow: 2px 2px 0 var(--hzt-shadow);
+        box-shadow: var(--hzt-verb-shadow);
+        font-weight: var(--hzt-verb-weight);
+        font-style: var(--hzt-verb-style);
+        text-decoration: var(--hzt-verb-decoration);
       }
 
       .controls {
@@ -87,6 +121,12 @@ export default class ComponentTextReader extends LitElement {
   text = '';
 
   @property({ type: Array })
+  blocks?: ChapterBlock[];
+
+  @property({ type: Object })
+  assets: Record<string, string> = {};
+
+  @property({ type: Array })
   dictionary: DictionaryEntry[] = [];
 
   @property({ type: Object })
@@ -101,33 +141,31 @@ export default class ComponentTextReader extends LitElement {
   @property({ type: Number })
   pageIndex = 0;
 
+  @property({ type: Boolean })
+  hasPreviousChapter = false;
+
+  @property({ type: Boolean })
+  hasNextChapter = false;
+
   willUpdate(changed: PropertyValues<this>): void {
-    if (changed.has('text') && !changed.has('pageIndex')) {
+    if ((changed.has('text') || changed.has('blocks')) && !changed.has('pageIndex')) {
       this.pageIndex = 0;
     }
   }
 
-  private get pages(): Token[][] {
-    const tokens = tokenize(this.text);
-    const size = Math.max(1, Math.floor(this.pageSize));
-    const pages: Token[][] = [];
-    let page: Token[] = [];
-    let wordCount = 0;
-    for (const token of tokens) {
-      page.push(token);
-      if (token.type === 'word') {
-        wordCount += 1;
-        if (wordCount >= size) {
-          pages.push(page);
-          page = [];
-          wordCount = 0;
-        }
+  private get pages() {
+    return paginateSegments(segmentsFromBlocks(this.blocks, this.text), this.pageSize);
+  }
+
+  private renderTokens(tokens: Token[], directMap: Map<string, WordStatus>) {
+    return tokens.map(token => {
+      if (token.type !== 'word') {
+        return token.text;
       }
-    }
-    if (page.length > 0) {
-      pages.push(page);
-    }
-    return pages.length > 0 ? pages : [[]];
+      const status = this.resolveWord(token.text, directMap).status;
+      const className = status === 'none' ? 'word' : `word word--${status}`;
+      return html`<span class=${className} @click=${(event: MouseEvent) => this.onWordClick(token.text, event)}>${token.text}</span>`;
+    });
   }
 
   private get directMap(): Map<string, WordStatus> {
@@ -180,6 +218,10 @@ export default class ComponentTextReader extends LitElement {
     if (this.pageIndex > 0) {
       this.pageIndex -= 1;
       this.emitPageChange();
+      return;
+    }
+    if (this.hasPreviousChapter) {
+      this.emitChapterNavigation('previous');
     }
   }
 
@@ -187,7 +229,21 @@ export default class ComponentTextReader extends LitElement {
     if (this.pageIndex < this.pages.length - 1) {
       this.pageIndex += 1;
       this.emitPageChange();
+      return;
     }
+    if (this.hasNextChapter) {
+      this.emitChapterNavigation('next');
+    }
+  }
+
+  private emitChapterNavigation(direction: 'previous' | 'next'): void {
+    this.dispatchEvent(
+      new CustomEvent<{ direction: 'previous' | 'next' }>('chapter-navigation', {
+        detail: { direction },
+        bubbles: true,
+        composed: true,
+      })
+    );
   }
 
   private emitPageChange(): void {
@@ -223,23 +279,37 @@ export default class ComponentTextReader extends LitElement {
     const currentIndex = Math.min(this.pageIndex, pageCount - 1);
     const current = pages[currentIndex] ?? [];
     const directMap = this.directMap;
+    const isFirstPage = currentIndex === 0;
+    const isLastPage = currentIndex === pageCount - 1;
+    const showPreviousChapter = isFirstPage && this.hasPreviousChapter;
+    const showNextChapter = isLastPage && this.hasNextChapter;
 
     return html`
       <div class="reader">
-        <p class="reader-text">${current.map(token => {
-          if (token.type !== 'word') {
-            return token.text;
+        <div class="reader-text">${current.map(segment => {
+          if (segment.kind === 'text') {
+            return this.renderTokens(tokenize(segment.text), directMap);
           }
-          const status = this.resolveWord(token.text, directMap).status;
-          const className = status === 'none' ? 'word' : `word word--${status}`;
-          return html`<span class=${className} @click=${(event: MouseEvent) => this.onWordClick(token.text, event)}>${token.text}</span>`;
-        })}</p>
+          const src = segment.block.assetId
+            ? this.assets[segment.block.assetId]
+            : segment.block.src;
+          if (!src) {
+            return '';
+          }
+          return html`
+            <figure class="reader-figure">
+              <img class="reader-image" src=${src} alt=${segment.block.alt} loading="lazy" />
+            </figure>
+          `;
+        })}</div>
         <div class="controls">
-          <button class="hzt-button" ?disabled=${currentIndex === 0} @click=${this.onPrevious}>Anterior</button>
+          ${showPreviousChapter
+            ? html`<button class="hzt-button" @click=${this.onPrevious}>Capítulo anterior</button>`
+            : html`<button class="hzt-button" ?disabled=${isFirstPage} @click=${this.onPrevious}>Anterior</button>`}
           <span class="page-info">Página ${currentIndex + 1} de ${pageCount}</span>
-          <button class="hzt-button hzt-button--primary" ?disabled=${currentIndex === pageCount - 1} @click=${this.onNext}>
-            Siguiente
-          </button>
+          ${showNextChapter
+            ? html`<button class="hzt-button hzt-button--primary" @click=${this.onNext}>Capítulo siguiente</button>`
+            : html`<button class="hzt-button hzt-button--primary" ?disabled=${isLastPage} @click=${this.onNext}>Siguiente</button>`}
         </div>
       </div>
     `;
