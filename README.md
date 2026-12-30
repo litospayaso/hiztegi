@@ -92,14 +92,18 @@ hiztegi/
 │       └── parsers/           # txt, markdown, html and epub implemented
 │                              # (pdf is still a stub)
 ├── scripts/
-│   ├── release.js
+│   ├── release.js             # Full release: gh-pages, APK and GitHub Releases
+│   ├── apk-release.js         # Syncs Capacitor and builds/versions the Android APK
 │   ├── generate-opendata-index.mjs # Builds the compact Open Data word index
 │   ├── generate-derived-verbs.mjs  # Builds generated verb roots, futures and completives
 │   ├── verbMorphology.mjs          # High-confidence Basque verb derivation rules
 │   ├── parse-verb-pdf.mjs          # Builds auxiliary verb data from the Euskaltzaindia PDF
 │   ├── import-trinko-verbs.mjs     # Builds trinko verb data from EHU SEG and TFE
 │   └── copy-opendata.mjs           # Copies runtime lexicons into app builds
+├── android/                   # Capacitor Android project
+├── capacitor.config.ts        # Capacitor config (webDir: gh-pages)
 ├── gh-pages/                  # Self-contained web build served by GitHub Pages
+├── releases/                  # Built APKs (Hiztegi-release_<version>.apk)
 ├── .docs/                     # AGENTS.md, PLAN.md, TODO.md, declinations.html
 ├── esbuild.js                 # Builds every component bundle into dist/
 ├── vite.config.mts            # App build (dist-app/)
@@ -250,11 +254,28 @@ you want to publish.
 npm run build-storybook
 ```
 
-## Deploy to GitHub Pages
+## Deploy (GitHub Pages + Android APK)
 
 `gh-pages/` is the self-contained web version of the app. Running `npm run release`
-verifies that the local `main` is clean and up to date with `origin/main`, builds the
-project and publishes `./gh-pages` to the `gh-pages` branch.
+verifies that the local `main` is clean and up to date with `origin/main`, then:
+
+1. Builds the project and publishes `./gh-pages` to the `gh-pages` branch.
+2. Syncs Capacitor, sets `versionName`/`versionCode` in `android/app/build.gradle` from
+   the root `package.json` version, builds the debug APK with `./gradlew assembleDebug`,
+   and copies it to `releases/Hiztegi-release_<version>.apk`.
+3. Creates or updates the `v<version>` GitHub Release with **all** `.apk` files in
+   `releases/` (using release notes from `CHANGELOG.md` when available).
+
+Requirements: Android SDK (`ANDROID_HOME` or `~/Android/Sdk`), JDK 21+ (searched in
+`JAVA_21_HOME`, `~/.local/jdk-21`, `JAVA_HOME` and `PATH`), and the GitHub CLI
+authenticated (`gh auth login`). Commit the generated APK in `releases/` after
+releasing so `main` stays clean for the next release.
+
+Android launcher icons (including adaptive and splash icons) are generated from
+`src/assets/hiztegi-icon.jpeg` via `npm run icons:android` and stored in
+`android/app/src/main/res`; they only need to be regenerated if the source icon changes.
+
+To build only the APK without publishing: `npm run build:apk`.
 
 See `.docs/PLAN.md` for the implementation plan and milestones, and `.docs/AGENTS.md`
 for the project conventions.

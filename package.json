@@ -12,6 +12,10 @@
     "dev": "vite",
     "build": "node esbuild.js",
     "build:app": "vite build && node scripts/copy-opendata.mjs dist-app",
+    "build:apk": "node scripts/apk-release.js",
+    "icons:android": "node scripts/generate-android-icons.js",
+    "cap:sync": "npx cap sync",
+    "cap:open:android": "npx cap open android",
     "opendata:verbs": "node scripts/generate-derived-verbs.mjs",
     "test:scripts": "node --test scripts/*.test.mjs",
     "start": "npm run storybook",
@@ -25,6 +29,9 @@
     "release": "node scripts/release.js"
   },
   "dependencies": {
+    "@capacitor/android": "^8.7.2",
+    "@capacitor/cli": "^8.7.2",
+    "@capacitor/core": "^8.7.2",
     "jszip": "^3.10.1",
     "lit": "^3.3.1",
     "pdfjs-dist": "^5.6.205"
@@ -52,6 +59,7 @@
     "gh-pages": "^6.3.0",
     "glob": "^13.0.1",
     "playwright": "^1.58.1",
+    "pngjs": "^7.0.0",
     "rollup-plugin-typescript-paths": "^1.5.0",
     "storybook": "^10.2.6",
     "typescript": "~5.9.3",

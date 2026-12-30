@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">Hiztegi</string>
+    <string name="title_activity_main">Hiztegi</string>
+    <string name="package_name">angelitapp.hiztegi</string>
+    <string name="custom_url_scheme">angelitapp.hiztegi</string>
+</resources>
