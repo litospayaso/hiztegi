@@ -252,9 +252,9 @@ npm run build-storybook
 
 ## Deploy to GitHub Pages
 
-`gh-pages/` is the self-contained web version of the app. The workflow in
-`.github/workflows/deploy.yaml` builds the project and publishes `./gh-pages` on every
-push to `main`.
+`gh-pages/` is the self-contained web version of the app. Running `npm run release`
+verifies that the local `main` is clean and up to date with `origin/main`, builds the
+project and publishes `./gh-pages` to the `gh-pages` branch.
 
 See `.docs/PLAN.md` for the implementation plan and milestones, and `.docs/AGENTS.md`
 for the project conventions.

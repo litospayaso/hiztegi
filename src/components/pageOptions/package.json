@@ -1,7 +1,6 @@
 {
-  "private": true,
   "name": "page-options",
-  "version": "0.0.1",
+  "version": "0.1.0",
   "description": "Options page: theme, highlights and font settings",
   "author": "Angel Hita",
   "license": "ISC"

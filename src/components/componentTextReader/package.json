@@ -1,16 +1,7 @@
 {
-  "private": true,
   "name": "component-text-reader",
-  "version": "0.0.1",
+  "version": "0.1.0",
   "description": "Paginated text reader with known/unknown word highlighting",
   "author": "Angel Hita",
-  "license": "ISC",
-  "repository": {
-    "type": "git",
-    "url": "https://github.com/tx2z/wc-base-typescript.git"
-  },
-  "bugs": {
-    "url": "https://github.com/tx2z/wc-base-typescript/issues"
-  },
-  "homepage": "https://github.com/tx2z/wc-base-typescript"
+  "license": "ISC"
 }

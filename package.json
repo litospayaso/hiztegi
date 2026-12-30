@@ -1,8 +1,7 @@
 {
   "name": "Hiztegi",
-  "version": "0.0.0",
+  "version": "0.1.0",
   "description": "An app for reading basque text",
-  "private": true,
   "author": "Angel Hita",
   "license": "ISC",
   "repository": {
@@ -19,9 +18,11 @@
     "test": "web-test-runner --config wtr.config.mjs --coverage",
     "test:watch": "web-test-runner --config wtr.config.mjs --watch --chromium",
     "preview": "vite preview",
+    "changeset": "changeset",
+    "changeset:version": "changeset version",
     "storybook": "storybook dev -p 6006 --no-version-updates --disable-telemetry",
     "build-storybook": "storybook build",
-    "release": "npx gh-pages -d gh-pages"
+    "release": "node scripts/release.js"
   },
   "dependencies": {
     "jszip": "^3.10.1",
@@ -29,6 +30,7 @@
     "pdfjs-dist": "^5.6.205"
   },
   "devDependencies": {
+    "@changesets/cli": "^3.2.0",
     "@chromatic-com/storybook": "^5.0.0",
     "@esm-bundle/chai": "^4.3.4-fix.0",
     "@rollup/plugin-commonjs": "^29.0.3",
@@ -47,6 +49,7 @@
     "camelcase": "^9.0.0",
     "esbuild": "^0.27.2",
     "esbuild-plugin-lit": "^0.1.1",
+    "gh-pages": "^6.3.0",
     "glob": "^13.0.1",
     "playwright": "^1.58.1",
     "rollup-plugin-typescript-paths": "^1.5.0",
@@ -56,6 +59,7 @@
     "vitest": "^4.0.18"
   },
   "workspaces": [
-    "src/components/*"
+    "src/components/*",
+    "."
   ]
 }
